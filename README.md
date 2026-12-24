@@ -2,9 +2,9 @@
 
 Final Project (UAS) Machine Learning, Kelompok 5 Nagoya.
 
-**Aplikasi online:** *(tempel alamat `https://....streamlit.app` di sini setelah deploy)*
+**Aplikasi online:** https://attrition-kelompok5-nagoya.streamlit.app
 
-**Repository GitHub:** *(tempel alamat repository di sini)*
+**Repository GitHub:** https://github.com/VincentCY20/Prediksi-Attrition-Kelompok5
 
 ![Tampilan aplikasi](screenshot_aplikasi.png)
 
@@ -20,7 +20,7 @@ Final Project (UAS) Machine Learning, Kelompok 5 Nagoya.
 
 ## Deskripsi
 
-Aplikasi ini membantu HR menentukan karyawan yang perlu didekati lebih dulu. Pengguna mengisi 30 data karyawan, lalu aplikasi menampilkan prediksi **Yes** (berisiko keluar) atau **No** (cenderung bertahan) beserta skor risiko 0-100.
+Aplikasi ini membantu HR menentukan karyawan yang perlu didekati lebih dulu. Halaman pembuka berisi penjelasan singkat dan peraturan penggunaan. Setelah menyetujuinya, pengguna mengisi 30 data karyawan, lalu aplikasi menampilkan prediksi **Yes** (berisiko keluar) atau **No** (cenderung bertahan) beserta skor risiko 0-100.
 
 ## Dataset
 

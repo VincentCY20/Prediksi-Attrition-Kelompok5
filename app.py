@@ -1,6 +1,6 @@
 """Aplikasi prediksi risiko karyawan keluar - Kelompok 5 Nagoya.
 
-Alur: input pengguna -> pemeriksaan -> pipeline model tersimpan -> hasil.
+Alur: halaman panduan -> input pengguna -> pemeriksaan -> pipeline model tersimpan -> hasil.
 Jalankan lokal:  python -m streamlit run app.py --server.address=127.0.0.1
 """
 from pathlib import Path
@@ -147,6 +147,147 @@ def periksa(d):
     return salah, ingat
 
 
+CSS = """
+<style>
+.pembuka {background:#17324D; color:#F3F7FA; border-radius:6px; padding:2.6rem 2.4rem;
+          display:grid; grid-template-columns:1.25fr 1fr; gap:2.6rem; align-items:center;}
+.pembuka .judul {font-size:clamp(1.9rem,3.6vw,2.9rem); font-weight:700; line-height:1.12; margin:0 0 1rem; text-wrap:balance;}
+.pembuka p {font-size:1.08rem; line-height:1.55; margin:0; color:#D5E2EC; max-width:34rem;}
+.orang {display:grid; grid-template-columns:repeat(20,1fr); gap:5px 3px;}
+.orang svg {width:100%; height:auto; fill:#6F9BBE;}
+.orang svg.keluar {fill:#FFB454;}
+.pembuka .ket {font-size:.95rem; margin-top:.9rem;}
+.pembuka .ket b {color:#FFB454;}
+.banding {margin:0 0 1.15rem;}
+.banding .nama {font-weight:600; margin-bottom:.3rem;}
+.baris {display:grid; grid-template-columns:8.5rem 1fr 3.4rem; gap:.6rem; align-items:center; font-size:.95rem; line-height:1.6;}
+.baris .jalur {display:block; height:12px;}
+.baris .isi {display:block; height:12px; border-radius:0 4px 4px 0; background:#4A86B8;}
+.baris .isi.tinggi {background:#D9822B;}
+.baris .angka {font-variant-numeric:tabular-nums;}
+.hasil {border-left:6px solid var(--w); background:color-mix(in srgb, var(--w) 13%, transparent); padding:1.3rem 1.5rem 1.5rem; border-radius:0 6px 6px 0;}
+.hasil .putusan {font-size:1.45rem; font-weight:700; line-height:1.3;}
+.hasil .skor {margin:.25rem 0 1.9rem;}
+.skala {position:relative; height:12px; border-radius:4px; background:rgba(128,128,128,.28);}
+.skala .isi {height:12px; border-radius:4px; background:var(--w);}
+.skala .batas {position:absolute; left:50%; top:-6px; height:24px; width:2px; background:currentColor;}
+.skala .teks {position:absolute; left:50%; top:-1.75rem; transform:translateX(-50%); font-size:.85rem; white-space:nowrap;}
+.hasil .saran {margin-top:1rem;}
+.hasil {margin-bottom:.8rem;}
+[data-testid="stBaseButton-primary"]:not(:disabled), [data-testid="stBaseButton-primaryFormSubmit"] {background:#2B6A9E; border-color:#2B6A9E; color:#fff;}
+[data-testid="stBaseButton-primary"]:not(:disabled):hover, [data-testid="stBaseButton-primaryFormSubmit"]:hover {background:#17324D; border-color:#4A86B8; color:#fff;}
+@media (max-width:760px) {
+  .pembuka {grid-template-columns:1fr; padding:1.7rem 1.3rem; gap:1.6rem;}
+  .baris {grid-template-columns:7rem 1fr 3.2rem;}
+}
+</style>
+"""
+
+# Persentase karyawan yang keluar menurut kelompok (data latih, sama dengan notebook bagian 3.2)
+TEMUAN = [
+    ("Lembur", ("Lembur", 28.5), ("Tidak lembur", 11.1)),
+    ("Perjalanan dinas", ("Sering", 25.3), ("Tidak pernah", 7.3)),
+    ("Status pernikahan", ("Belum menikah", 25.5), ("Menikah", 12.2)),
+    ("Kepuasan kerja", ("Rendah", 22.1), ("Sangat tinggi", 11.2)),
+]
+
+
+def pindah(halaman):
+    st.session_state["halaman"] = halaman
+    st.session_state["ke_atas"] = True
+
+
+def gambar_orang():
+    """100 orang, 16 di antaranya ditandai keluar (proporsi pada dataset: 16,1%)."""
+    svg = '<svg class="{}" viewBox="0 0 10 20"><circle cx="5" cy="3.4" r="3"/><path d="M1 19V11a4 3.6 0 0 1 8 0v8z"/></svg>'
+    return "".join(svg.format("keluar" if i >= 84 else "tetap") for i in range(100))
+
+
+def halaman_panduan():
+    st.markdown(
+        f"""
+<div class="pembuka">
+  <div>
+    <div class="judul">Siapa yang mungkin akan keluar dari perusahaan?</div>
+    <p>Aplikasi ini memperkirakan risiko seorang karyawan keluar berdasarkan karakteristik pekerjaannya,
+    supaya HR tahu siapa yang perlu diajak bicara lebih dulu.</p>
+  </div>
+  <div>
+    <div class="orang" role="img" aria-label="16 dari 100 karyawan keluar">{gambar_orang()}</div>
+    <p class="ket">Di dataset ini, sekitar <b>16 dari 100 karyawan</b> keluar.</p>
+  </div>
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+    st.write("")
+
+    kiri, kanan = st.columns(2, gap="large")
+    with kiri:
+        st.subheader("Siapa yang lebih sering keluar?")
+        st.write("Persentase karyawan yang keluar di tiap kelompok, dari data latih.")
+        isi = ""
+        for nama, *kelompok in TEMUAN:
+            isi += f'<div class="banding"><div class="nama">{nama}</div>'
+            for i, (label, nilai) in enumerate(kelompok):
+                angka = f"{nilai:.1f}%".replace(".", ",")
+                isi += (f'<div class="baris" title="{label}: {angka} keluar"><span>{label}</span>'
+                        f'<span class="jalur"><span class="isi{" tinggi" if i == 0 else ""}" '
+                        f'style="width:{nilai / 30 * 100:.1f}%"></span></span>'
+                        f'<span class="angka">{angka}</span></div>')
+            isi += "</div>"
+        st.markdown(isi, unsafe_allow_html=True)
+        st.caption("Ini pola di data, bukan bukti sebab-akibat. Lembur belum tentu penyebab seseorang keluar.")
+    with kanan:
+        m = paket["metrik"]
+        st.subheader("Yang perlu kamu tahu")
+        st.markdown(
+            f"""
+**Employee attrition** adalah keluarnya karyawan dari perusahaan. Setiap kepergian berarti biaya
+rekrutmen, pelatihan, dan adaptasi pengganti.
+
+**Datanya fiktif.** Model belajar dari IBM Employee Attrition, 1.470 karyawan rekaan yang dibuat IBM untuk latihan.
+
+**Modelnya Logistic Regression.** Model ini dipilih setelah dibandingkan dengan Decision Tree dan
+Random Forest, lalu dioptimasi.
+
+**Modelnya bisa salah.** Pada data uji, model menangkap sekitar {m['recall_uji'] * 100:.0f}% karyawan yang keluar.
+Dari semua yang diberi peringatan, sekitar {m['precision_uji'] * 100:.0f}% benar-benar keluar.
+
+**Skor 0 sampai 100 adalah skor risiko.** Skor di atas 50 dibaca "berisiko keluar". Skor 70 bukan berarti
+peluangnya pasti 70%.
+"""
+        )
+
+    st.divider()
+    st.subheader("Peraturan penggunaan")
+    st.markdown(
+        """
+- **Gunakan untuk belajar.** Hasilnya tidak mewakili perusahaan nyata, termasuk di Indonesia.
+- **Jangan jadikan dasar hukuman.** Hasil tidak boleh dipakai untuk memecat, memberi sanksi, atau menunda promosi.
+- **Jangan masukkan data karyawan asli** tanpa izin orangnya. Pakai data contoh atau data rekaan.
+- **Keputusan tetap di tangan manusia.** Gunakan hasilnya sebagai alasan untuk mengajak bicara, bukan sebagai vonis.
+- **Waspadai bias.** Model memakai usia, jenis kelamin, dan status pernikahan, sehingga bisa tidak adil bagi kelompok tertentu.
+- **Isi sesuai satuan.** Jarak dalam mil, dan nilai uang mengikuti skala dataset, bukan Rupiah.
+"""
+    )
+    setuju = st.checkbox("Saya sudah membaca dan menyetujui peraturan di atas")
+    st.button("Masuk ke aplikasi", type="primary", disabled=not setuju, on_click=pindah, args=("prediksi",))
+    st.caption("Kelompok 5 Nagoya - Final Project Machine Learning")
+
+
+st.markdown(CSS, unsafe_allow_html=True)
+if st.session_state.pop("ke_atas", False):
+    # Halaman baru dibaca dari atas, bukan dari posisi gulir sebelumnya
+    st.html(
+        "<script>document.querySelector('[data-testid=\"stMain\"]')?.scrollTo(0, 0)</script>",
+        unsafe_allow_javascript=True,
+    )
+if st.session_state.get("halaman", "panduan") == "panduan":
+    halaman_panduan()
+    st.stop()
+
+st.button("Kembali ke panduan", on_click=pindah, args=("panduan",))
 st.title("Prediksi Risiko Karyawan Keluar dari Perusahaan")
 st.write(
     "Aplikasi ini membantu HR menentukan karyawan yang perlu didekati lebih dulu, "
@@ -181,11 +322,23 @@ if tombol:
         if ingat:
             st.warning("Hasil kurang dapat diandalkan karena:\n\n" + "\n".join(f"- {s}" for s in ingat))
         if hasil == "Yes":
-            st.error(f"**Hasil prediksi: berisiko keluar (Yes)**. Skor risiko {skor:.1f} dari 100.")
+            warna, putusan = "#D9822B", "berisiko keluar (Yes)"
+            saran = "Ajak karyawan ini bicara lebih dulu untuk memahami kondisinya."
         else:
-            st.success(f"**Hasil prediksi: cenderung bertahan (No)**. Skor risiko {skor:.1f} dari 100.")
-        st.progress(min(int(skor), 100))
-        st.caption("Batas keputusan 50. Skor ini alat pengurut risiko, bukan peluang pasti karyawan akan keluar.")
+            warna, putusan = "#4A86B8", "cenderung bertahan (No)"
+            saran = "Skor rendah bukan jaminan. Model masih melewatkan sebagian karyawan yang keluar."
+        st.markdown(
+            f"""
+<div class="hasil" style="--w:{warna}">
+  <div class="putusan">Hasil prediksi: {putusan}</div>
+  <div class="skor">Skor risiko {skor:.1f} dari 100</div>
+  <div class="skala"><div class="isi" style="width:{skor:.1f}%"></div><div class="batas"></div><div class="teks">Batas 50</div></div>
+  <div class="saran">{saran}</div>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+        st.caption("Skor ini alat pengurut risiko, bukan peluang pasti karyawan akan keluar.")
 
 with st.expander("Tentang model dan batas penggunaan"):
     m = paket["metrik"]
