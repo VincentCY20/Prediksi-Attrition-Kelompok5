@@ -2,6 +2,7 @@
 
 Alur: panduan dan persetujuan -> input -> pemeriksaan -> pipeline model tersimpan
       -> hasil -> alasan di balik skor -> simulasi.
+Setiap bagian adalah satu "layar". Layar yang ditinggalkan mengecil dan menunggu di tepi.
 Jalankan lokal:  python -m streamlit run app.py --server.address=127.0.0.1
 """
 from pathlib import Path
@@ -67,7 +68,7 @@ BAGIAN = {
         ("BusinessTravel", "Perjalanan dinas"),
         ("TrainingTimesLastYear", "Pelatihan tahun lalu (kali)"),
     ],
-    "Kompensasi (skala dataset, bukan Rupiah)": [
+    "Kompensasi": [
         ("MonthlyIncome", "Pendapatan bulanan"),
         ("DailyRate", "Tarif harian (DailyRate)"),
         ("HourlyRate", "Tarif per jam (HourlyRate)"),
@@ -76,12 +77,12 @@ BAGIAN = {
         ("StockOptionLevel", "Level opsi saham"),
     ],
     "Masa kerja": [
-        ("TotalWorkingYears", "Total pengalaman kerja (tahun)"),
-        ("NumCompaniesWorked", "Jumlah perusahaan sebelumnya"),
+        ("TotalWorkingYears", "Pengalaman kerja (tahun)"),
+        ("NumCompaniesWorked", "Perusahaan sebelumnya"),
         ("YearsAtCompany", "Lama di perusahaan ini (tahun)"),
         ("YearsInCurrentRole", "Lama di posisi sekarang (tahun)"),
         ("YearsSinceLastPromotion", "Sejak promosi terakhir (tahun)"),
-        ("YearsWithCurrManager", "Lama dengan manajer sekarang (tahun)"),
+        ("YearsWithCurrManager", "Lama dengan manajer (tahun)"),
     ],
     "Kepuasan dan kinerja": [
         ("JobSatisfaction", "Kepuasan kerja"),
@@ -137,9 +138,9 @@ def periksa(d):
             ingat.append(f"{LABEL[f]} = {d[f]} berada di luar data latih ({bawah} - {atas}).")
 
     if d["TotalWorkingYears"] > d["Age"] - 18 and d["Age"] >= 18:
-        salah.append("Total pengalaman kerja melebihi usia dikurangi 18 tahun.")
+        salah.append("Pengalaman kerja melebihi usia dikurangi 18 tahun.")
     if d["YearsAtCompany"] > d["TotalWorkingYears"]:
-        salah.append("Lama di perusahaan ini melebihi total pengalaman kerja.")
+        salah.append("Lama di perusahaan ini melebihi pengalaman kerja.")
     for f in ("YearsInCurrentRole", "YearsSinceLastPromotion", "YearsWithCurrManager"):
         if d[f] > d["YearsAtCompany"]:
             salah.append(f"{LABEL[f]} melebihi lama di perusahaan ini.")
@@ -164,8 +165,41 @@ CSS = """
 [data-testid="stWidgetLabel"] p, [data-testid="stCheckbox"] p, [data-testid="stCaptionContainer"] p {color:var(--gading);}
 [data-testid="stCaptionContainer"] p {color:var(--redup);}
 [data-testid="stMainBlockContainer"] {max-width:1180px; padding-top:4.2rem;}
-[data-testid="stForm"] {border:1px solid var(--garis); border-radius:4px; padding:1.6rem 2rem 2rem;}
-[data-testid="stForm"] h3 {font-size:1.55rem; padding-top:1.3rem;}
+
+/* Panggung: tiap layar satu kanvas, posisi dan ukurannya diatur skrip GERAK */
+.st-key-panggung {opacity:0; animation:cadangan .1s 3s forwards;}
+@keyframes cadangan {to {opacity:1;}}
+.berlayar .st-key-panggung {opacity:1; animation:none; position:fixed; inset:0; z-index:5; overflow:hidden; background:radial-gradient(75% 75% at 50% 45%, #1B4438, #081713);}
+.berlayar .st-key-panggung > [data-testid="stLayoutWrapper"] {display:contents;}
+.berlayar [data-testid="stMain"] {overflow:hidden;}
+.berlayar [data-testid="stHeader"] {background:transparent; pointer-events:none;}
+.berlayar [data-testid="stHeader"] :is(button,a) {pointer-events:auto;}
+.berlayar [class*="st-key-layar"] {position:absolute; top:0; left:0; width:var(--w); max-width:none; height:var(--h); box-sizing:border-box; flex-wrap:nowrap; justify-content:safe center;
+  padding:44px max(116px, calc((var(--w) - 1240px) / 2)) 30px; background:var(--dasar); overflow:hidden auto; transform-origin:50% 50%;
+  transition:transform .75s cubic-bezier(.22,.8,.2,1), opacity .6s, border-radius .6s;}
+.berlayar [class*="st-key-layar"] > * {flex-shrink:0;}
+.berlayar .st-key-panggung::after {content:""; position:absolute; inset:0; z-index:40; pointer-events:none; background:radial-gradient(460px circle at var(--mx,72%) var(--my,30%), rgba(226,197,139,.12), transparent 70%);}
+.dok button {position:fixed; z-index:60; background:none; border:0; padding:0; cursor:pointer; color:#F3EDDF; font:500 14px 'Hanken Grotesk',sans-serif; outline:none;}
+.dok button span {position:absolute; white-space:nowrap; opacity:0; transition:opacity .3s; pointer-events:none;}
+.dok button.tahan span, .dok button:focus-visible span {opacity:1;}
+.dok button i {position:absolute; height:2px; width:0; background:#E2C58B; pointer-events:none;}
+.dok button.tahan i {width:var(--panjang); transition:width 1.1s .15s linear;}
+.dok .petunjuk {position:fixed; z-index:61; left:104px; top:50%; transform:translateY(-50%); background:#F3EDDF; color:#0F2621; padding:.7rem 1rem; border-radius:2px; font:500 15px/1.4 'Hanken Grotesk',sans-serif; max-width:15rem; pointer-events:none;}
+@keyframes melayang {50% {translate:0 -7px;}}
+.maju {display:inline-block; border:1px solid var(--emas); color:var(--emas); padding:.75rem 1.7rem; cursor:pointer; border-radius:2px; font-weight:550; transition:background .2s, color .2s;}
+.maju:hover, .maju:focus-visible {background:var(--emas); color:#0F2621; outline:none;}
+
+[data-testid="stForm"] {border:0; border-top:1px solid var(--garis); border-radius:0; padding:.9rem 0 0;}
+[data-testid="stForm"] h3 {font-size:1.3rem; padding:0 0 .7rem;}
+[data-testid="stForm"] [data-testid="stVerticalBlock"] {gap:.55rem;}
+[data-testid="stForm"] [data-testid="stHorizontalBlock"] {gap:1.4rem;}
+@media (min-width:821px) {
+  .berlayar .st-key-pesan:has([data-testid="stAlert"]) {position:absolute; z-index:3; top:22px; left:max(116px, calc((var(--w) - 1240px) / 2)); width:calc(min(var(--w) - 232px, 1240px) * .54); max-height:112px; overflow:auto; background:var(--dasar);}
+  .berlayar .st-key-layar5:has(.st-key-pesan [data-testid="stAlert"]) .sapaan {visibility:hidden;}
+  .berlayar .st-key-pesan:not(:has([data-testid="stAlert"])) {display:none;}
+  [data-testid="stForm"] [data-testid="stHorizontalBlock"] {flex-wrap:nowrap;}
+  [data-testid="stForm"] [data-testid="stColumn"] {min-width:0; flex:1 1 0;}
+}
 [data-testid^="stBaseButton-secondary"] {background:transparent; border:1px solid var(--garis); border-radius:2px; color:var(--gading);}
 [data-testid^="stBaseButton-secondary"]:hover {border-color:var(--emas); color:var(--emas);}
 [data-testid^="stBaseButton-primary"] {border-radius:2px; padding:.7rem 2rem;}
@@ -174,8 +208,9 @@ CSS = """
 [data-testid^="stBaseButton-primary"]:not(:disabled):hover {background:var(--gading); border-color:var(--gading); color:#0F2621;}
 
 .pembuka {display:grid; grid-template-columns:1.2fr 1fr; gap:2rem; align-items:end; border-bottom:1px solid var(--garis);}
+.pembuka .maju {margin-bottom:3.2rem;}
 .pembuka .judul {font-size:clamp(2.7rem,6.2vw,5.1rem); line-height:1.02; margin:0 0 1.5rem; text-wrap:balance;}
-.pembuka p {font-size:1.15rem; line-height:1.6; color:var(--redup); max-width:31rem; margin:0 0 3.4rem;}
+.pembuka p {font-size:1.15rem; line-height:1.6; color:var(--redup); max-width:31rem; margin:0 0 1.7rem;}
 .pintu {position:relative; height:470px; display:flex; justify-content:center; align-items:flex-end;}
 .pintu::before {content:""; position:absolute; bottom:0; width:310px; height:440px; border-radius:155px 155px 0 0; background:linear-gradient(#F0DDB4,#D9B777);}
 .pintu::after {content:""; position:absolute; bottom:0; width:270px; height:420px; border-radius:135px 135px 0 0; border:1px solid rgba(15,38,33,.35); border-bottom:0;}
@@ -199,7 +234,6 @@ svg.beji:focus-visible {outline:2px solid var(--emas); outline-offset:6px;}
 @keyframes gelisah {0%,60%,100% {transform:none;} 66%,78%,90% {transform:rotate(-1.6deg);} 72%,84% {transform:rotate(1.6deg);}}
 @keyframes tetes {0% {transform:translateY(-6px); opacity:0;} 25% {opacity:1;} 80% {opacity:1;} 100% {transform:translateY(26px); opacity:0;}}
 
-.stApp::before {content:""; position:fixed; inset:0; pointer-events:none; background:radial-gradient(460px circle at var(--mx,72%) var(--my,30%), rgba(226,197,139,.13), transparent 70%);}
 .kata {display:inline-block; overflow:hidden; vertical-align:top; padding-bottom:.16em; margin-bottom:-.16em;}
 .kata > span {display:inline-block; animation:naik .95s cubic-bezier(.2,.75,.2,1) both; animation-delay:var(--d);}
 @keyframes naik {from {transform:translateY(110%);}}
@@ -218,9 +252,14 @@ svg.beji:focus-visible {outline:2px solid var(--emas); outline-offset:6px;}
 .orang svg {transition:transform .25s, fill .25s;}
 .orang svg:hover {transform:translateY(-6px); fill:var(--emas);}
 
-.sensus {display:grid; grid-template-columns:1fr 1.55fr; gap:3rem; align-items:center; padding:3.6rem 0 3.2rem;}
-.sensus .besar {font-size:clamp(1.9rem,3.4vw,2.8rem); line-height:1.12; text-wrap:balance;}
-.sensus .kecil {margin-top:.9rem; line-height:1.6; color:var(--redup);}
+.dua {display:grid; grid-template-columns:1fr 1fr; gap:2rem 4.5rem; align-items:center;}
+.dua.atas {align-items:start;}
+.dua .orang {margin-top:1.8rem;}
+.kaki {margin-top:1.4rem;}
+.catatan {font-size:.9rem; line-height:1.5; color:var(--redup);}
+.tajuk {font-size:2.2rem; line-height:1.15; margin-bottom:1rem;}
+.dua .besar {font-size:clamp(1.9rem,3.4vw,2.8rem); line-height:1.12; text-wrap:balance;}
+.dua .kecil {margin-top:.9rem; line-height:1.6; color:var(--redup);}
 .orang {display:grid; grid-template-columns:repeat(20,1fr); gap:9px 6px;}
 .orang svg {width:100%; height:auto; fill:#4F7A6C;}
 .orang svg.keluar {fill:var(--risiko);}
@@ -239,11 +278,11 @@ svg.beji:focus-visible {outline:2px solid var(--emas); outline-offset:6px;}
 .aturan .butir {border-top:1px solid var(--garis); padding:.95rem 0 1.05rem; line-height:1.55; color:var(--redup);}
 .aturan .butir b {display:block; color:var(--gading); font-weight:600;}
 
-.sapaan {display:flex; align-items:center; gap:1.3rem; margin:.3rem 0 1.2rem;}
-.sapaan svg.beji {width:84px; flex:none;}
+.sapaan {display:flex; align-items:center; gap:1.2rem;}
+.sapaan svg.beji {width:70px; flex:none;}
 .sapaan > div {line-height:1.6; color:var(--redup); max-width:38rem;}
 
-.hasil {display:grid; grid-template-columns:150px minmax(260px,360px) 1fr; gap:2.2rem; align-items:center; background:var(--panel); border-top:3px solid var(--w); padding:1.8rem 2.2rem; margin:.6rem 0 2.2rem;}
+.hasil {display:grid; grid-template-columns:130px minmax(240px,320px) 1fr; gap:2.2rem; align-items:center; background:var(--panel); border-top:3px solid var(--w); padding:1.3rem 2.2rem; margin:0 0 .6rem;}
 .hasil svg.beji {width:100%;}
 .hasil .putusan {font-size:2.1rem; line-height:1.15; text-wrap:balance;}
 .hasil .saran {margin-top:.9rem; line-height:1.6; color:var(--redup);}
@@ -254,7 +293,7 @@ svg.beji:focus-visible {outline:2px solid var(--emas); outline-offset:6px;}
 
 .alasan {display:grid; grid-template-columns:1fr 1fr; gap:0 3rem; margin:.4rem 0 .8rem;}
 .alasan .kepala {font-weight:600; padding-bottom:.5rem;}
-.alasan .faktor {display:grid; grid-template-columns:1fr 38%; gap:1rem; align-items:center; border-top:1px solid var(--garis); padding:.6rem 0; line-height:1.35;}
+.alasan .faktor {display:grid; grid-template-columns:1fr 38%; gap:1rem; align-items:center; border-top:1px solid var(--garis); padding:.45rem 0; line-height:1.35;}
 .alasan .faktor i {display:block; height:10px; border-radius:0 4px 4px 0;}
 .banding2 {display:grid; grid-template-columns:7rem 1fr 3.6rem; gap:.5rem .9rem; align-items:center; margin:1rem 0 .4rem;}
 .banding2 .jalur {position:relative; height:14px; background:#23493F;}
@@ -263,17 +302,19 @@ svg.beji:focus-visible {outline:2px solid var(--emas); outline-offset:6px;}
 .simpulan {font-size:1.6rem; line-height:1.25; margin-top:1rem;}
 
 @media (max-width:820px) {
-  .pembuka, .sensus, .aturan, .alasan, .hasil {grid-template-columns:1fr;}
+  .pembuka, .dua, .aturan, .alasan, .hasil {grid-template-columns:1fr;}
   .pembuka p {margin-bottom:1.4rem;}
   .pintu {height:400px;}
   .pintu::before, .daun {width:260px; height:370px;} .pintu::after {width:226px; height:352px;}
   .pintu svg.beji {width:200px;}
-  .sensus {gap:1.6rem; padding:2.4rem 0;} .orang {gap:6px 3px;}
+  .orang {gap:6px 3px;}
+  .berlayar [class*="st-key-layar"] {padding:52px 20px 64px; justify-content:flex-start;}
+  .dok button {width:26px; height:26px;} .dok button::after {content:""; position:absolute; inset:8px; border-radius:50%; background:#5E8577; transition:.3s;}
+  .dok button[aria-current="true"]::after {background:#E2C58B; inset:6px;} .dok button :is(span,i) {display:none;}
   .aturan .kepala {padding-top:1.4rem;} .alasan .kepala {padding-top:1.2rem;}
   .hasil {padding:1.4rem; gap:1.2rem;} .hasil svg.beji {width:110px; margin:auto;}
   .baris {grid-template-columns:7.2rem 1fr 3.2rem;}
   .banding2 {grid-template-columns:5rem 1fr 3rem;}
-  [data-testid="stForm"] {padding:1rem;}
 }
 @media (prefers-reduced-motion:reduce) {.stApp *, .stApp ::before {animation:none !important;} .daun {display:none;} .banding2 .jalur i {transition:none;}}
 </style>
@@ -342,51 +383,178 @@ GERAK = """
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('svg.beji')) { e.preventDefault(); sapa(e.target); }
   });
 
-  // Grafik bergerak saat terlihat di layar
-  const siap = new WeakMap();
-  const mata = new IntersectionObserver(daftar => daftar.forEach(d => {
-    if (!d.isIntersecting) return;
-    mata.unobserve(d.target);
-    (siap.get(d.target) || []).forEach(a => a.play());
-  }), {rootMargin: '0px 0px -12% 0px'});
-  const siapkan = (el, gerak) => {
-    if (siap.has(el)) return;
-    gerak.forEach(a => { a.pause(); a.onfinish = () => a.cancel(); });
-    siap.set(el, gerak);
-    mata.observe(el);
+  // Panggung: satu layar aktif, layar sebelumnya menunggu di tepi kiri dan berikutnya di tepi kanan
+  const nama = ['Kenali', 'Data', 'Model', 'Aturan', 'Isi data', 'Hasil', 'Simulasi'];
+  const layar = i => document.querySelector('.st-key-layar' + i);
+  const ada = () => nama.map((_, i) => i + 1).filter(layar);
+  const gaya = document.head.appendChild(document.createElement('style'));
+  const dok = document.body.appendChild(document.createElement('nav'));
+  dok.className = 'dok'; dok.setAttribute('aria-label', 'Pindah layar');
+  let pernahPindah = false, pose = {}, aktif = 1, intip = 0, jeda = 0, sibuk = 0, susunan = '';
+
+  // Pose: titik tengah layar (x, y), skala k, dan kemiringan r. Urutan fungsi selalu sama agar gerakannya halus.
+  const tulisPose = q => `translate(${q.x.toFixed(2)}px,${q.y.toFixed(2)}px) translate(-50%,-50%) perspective(1500px) rotateY(${q.r.toFixed(2)}deg) scale(${q.k.toFixed(5)})`;
+
+  const susun = () => {
+    const daftar = ada();
+    if (!daftar.length) return;
+    const vw = innerWidth, vh = innerHeight, kecil = vw <= 820;
+    const s = kecil ? 1 : Math.min(1.7, vh / 760, vw / 1240);
+    const w = vw / s, h = vh / s, k = 158 / w, tinggi = h * k;
+    let css = `.berlayar{--w:${w}px;--h:${h}px}`;
+    const urut = {'-1': daftar.filter(i => i < aktif), '1': daftar.filter(i => i > aktif)};
+    pose = {};
+    daftar.forEach((i, n) => {
+      let q = {x: vw / 2, y: vh / 2, r: 0, k: s}, z = 5, lain = 'border-radius:0;';
+      let b = dok.querySelector(`[data-ke="${i}"]`);
+      if (!b) {
+        b = document.createElement('button');
+        b.dataset.ke = i; b.type = 'button'; b.setAttribute('aria-label', 'Layar ' + nama[i - 1]);
+        const teks = document.createElement('span');
+        teks.textContent = nama[i - 1];
+        b.append(document.createElement('i'), teks);
+        b.onclick = () => pindah(i);
+        b.onpointerenter = e => {
+          if (e.pointerType === 'touch' || i === aktif || Date.now() < sibuk) return;
+          intip = i; b.classList.add('tahan'); susun();
+          clearTimeout(jeda); jeda = setTimeout(() => pindah(i), 1350);
+        };
+        b.onpointerleave = () => { clearTimeout(jeda); b.classList.remove('tahan'); if (intip === i) { intip = 0; susun(); } };
+        dok.append(b);
+      }
+      if (kecil) {
+        if (i !== aktif) { q = {x: vw / 2 + (i < aktif ? -vw : vw), y: vh / 2, r: 0, k: s * .7}; z = 3; lain = 'visibility:hidden;'; }
+        b.style.cssText = `left:${vw / 2 - daftar.length * 14 + n * 28}px;top:${vh - 40}px`;
+      } else if (i !== aktif) {
+        const sisi = i < aktif ? -1 : 1, grup = urut[sisi], ke = grup.indexOf(i);
+        const jarak = Math.min(tinggi + 26, (vh - 140) / grup.length);
+        const y = vh / 2 + (ke - (grup.length - 1) / 2) * jarak;
+        const tepi = d => sisi < 0 ? d : vw - d;
+        if (i === intip) {
+          const p = 430 / w, py = Math.max(h * p / 2 + 24, Math.min(vh - h * p / 2 - 56, y));
+          q = {x: tepi(96 + 215), y: py, r: 0, k: p}; z = 30;
+          lain = `border-radius:${14 / p}px;opacity:1;overflow:hidden;box-shadow:0 0 0 ${1.5 / p}px #E2C58B, 0 ${26 / p}px ${70 / p}px rgba(0,0,0,.6);`;
+          const x0 = sisi < 0 ? 96 : vw - 96 - 430, bawah = py + h * p / 2;
+          b.style.setProperty('--panjang', '430px');
+          const kx = sisi < 0 ? 0 : vw - 526, ky = y - jarak / 2;
+          b.lastChild.style.cssText = `left:${x0 - kx}px;top:${bawah + 14 - ky}px`;
+          b.firstChild.style.cssText = `left:${x0 - kx}px;top:${bawah + 6 - ky}px`;
+          b.style.cssText = `--panjang:430px;left:${kx}px;top:${ky}px;width:526px;height:${jarak}px`;
+        } else {
+          q = {x: tepi(12), y, r: sisi * -38, k}; z = 10 + ke;
+          lain = `border-radius:${10 / k}px;opacity:.72;overflow:hidden;box-shadow:0 0 0 ${1 / k}px #4C7466, 0 ${12 / k}px ${30 / k}px rgba(0,0,0,.45);animation:melayang ${5 + ke % 3}s ${-ke * 1.3}s ease-in-out infinite;`;
+          b.style.cssText = `left:${sisi < 0 ? 0 : vw - 92}px;top:${y - jarak / 2}px;width:92px;height:${jarak}px`;
+        }
+      } else b.style.cssText = 'left:-200px;top:0;width:0;height:0';
+      pose[i] = q;
+      css += `.berlayar .st-key-layar${i}{transform:${tulisPose(q)};z-index:${z};${lain}}`;
+      b.setAttribute('aria-current', i === aktif);
+      b.tabIndex = i === aktif ? -1 : 0;
+      const l = layar(i);
+      if (l.inert !== (i !== aktif)) l.inert = i !== aktif;
+    });
+    dok.querySelectorAll('button').forEach(b => { if (!daftar.includes(+b.dataset.ke)) b.remove(); });
+    if (css !== susunan) gaya.textContent = susunan = css;
   };
-  const tumbuh = (el, tunda = 0) => el.animate([{width: 0}, {}], {duration: 850, delay: tunda, easing: 'cubic-bezier(.2,.75,.2,1)', fill: 'both'});
+
+  // Gerak kamera: mundur, meluncur ke samping, lalu maju. Lintasan dihitung per titik supaya tidak patah.
+  const LAMA = 1450;
+  const halus = t => { t = Math.max(0, Math.min(1, t)); return t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2; };
+  const terbang = (el, a, b, mundur) => {
+    const titik = [], N = 40, sudut = 26;
+    for (let n = 0; n <= N; n++) {
+      const t = n / N;
+      const g = mundur ? halus((t - .1) / .9) : halus(t / .9);
+      const z = mundur ? halus(t / .88) : halus((t - .12) / .88);
+      const lengkung = Math.sin(Math.PI * g) * innerHeight * .035;
+      const kini = a.k * (b.k / a.k) ** z, muncul = Math.min(1, (mundur ? t : 1 - t) * 7);
+      titik.push({
+        transform: tulisPose({x: a.x + (b.x - a.x) * g, y: a.y + (b.y - a.y) * g - lengkung,
+                              r: a.r + (b.r - a.r) * g, k: kini}),
+        boxShadow: `0 0 0 ${muncul / kini}px #4C7466, 0 ${24 / kini}px ${64 / kini}px rgba(0,0,0,${muncul * .5})`,
+        borderRadius: muncul * sudut / Math.max(.35, kini) + 'px'
+      });
+    }
+    el.animate(titik, {duration: LAMA, easing: 'linear'});
+    el.animate(mundur ? [{zIndex: 24, opacity: 1}, {zIndex: 24, opacity: 1, offset: .6}, {zIndex: 24, opacity: .72}]
+                      : [{zIndex: 26, opacity: .9}, {zIndex: 26, opacity: 1, offset: .3}, {zIndex: 26, opacity: 1}], {duration: LAMA});
+  };
+
+  const tumbuh = (el, tunda) => el.animate([{width: 0}, {}], {duration: 850, delay: tunda, easing: 'cubic-bezier(.2,.75,.2,1)', fill: 'backwards'});
+  const pindah = i => {
+    if (i === aktif || !layar(i)) return;
+    clearTimeout(jeda);
+    dok.querySelectorAll('.tahan').forEach(b => b.classList.remove('tahan'));
+    const lama = aktif, dulu = {...pose};
+    aktif = i; intip = 0; sibuk = Date.now() + LAMA;
+    susun();
+    layar(i).scrollTop = 0;
+    if (tenang) return;
+    if (layar(lama) && dulu[lama]) terbang(layar(lama), dulu[lama], pose[lama], true);
+    terbang(layar(i), dulu[i] || {x: innerWidth * 1.1, y: innerHeight / 2, r: -38, k: pose[i].k * .12}, pose[i], false);
+    if (!pernahPindah && innerWidth > 820) {
+      pernahPindah = true;
+      const p = document.createElement('div');
+      p.className = 'petunjuk'; p.textContent = 'Halaman yang lewat menunggu di tepi. Arahkan kursor ke sana untuk kembali.';
+      dok.append(p);
+      p.animate([{opacity: 0}, {opacity: 1, offset: .08}, {opacity: 1, offset: .92}, {opacity: 0}],
+                {duration: 5200, delay: LAMA, fill: 'both'}).onfinish = () => p.remove();
+    }
+    // Grafik di layar tujuan bergerak setiap kali layarnya dibuka
+    layar(i).querySelectorAll('.batang, .baris .isi, .faktor i').forEach((e, n) => tumbuh(e, 850 + n * 70));
+    layar(i).querySelectorAll('.orang .keluar').forEach((k, n) => k.animate(
+      [{fill: '#4F7A6C', transform: 'none'}, {fill: '#E2C58B', transform: 'translateY(-14px)', offset: .5}, {fill: '#DB6B3A', transform: 'none'}],
+      {duration: 700, delay: 1050 + n * 90, easing: 'ease-in-out', fill: 'backwards'}));
+  };
+  const geser = arah => {
+    const daftar = ada(), n = daftar.indexOf(aktif) + arah;
+    if (daftar[n]) pindah(daftar[n]);
+  };
+  addEventListener('resize', susun);
+  addEventListener('click', e => { if (e.target.closest?.('.maju')) geser(1); });
+  addEventListener('keydown', e => {
+    if (e.target.matches?.('.maju') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return geser(1); }
+    if (e.target.closest?.('input, textarea, [role="combobox"], [role="listbox"]') && e.target.type !== 'checkbox') return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') geser(1);
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') geser(-1);
+  });
+  // Roda mouse di layar panduan: maju dan mundur, bukan menggulir
+  addEventListener('wheel', e => {
+    if (aktif > 4 || innerWidth <= 820 || Date.now() < sibuk + 250 || Math.abs(e.deltaY) < 12) return;
+    const l = layar(aktif), arah = e.deltaY > 0 ? 1 : -1;
+    if (l && l.scrollHeight > l.clientHeight + 4) return;
+    if (aktif + arah <= 4) geser(arah);
+  }, {passive: true});
 
   const tampilHasil = h => {
     const angka = h.querySelector('.angka'), busur = h.querySelector('.nilai');
-    h.scrollIntoView({behavior: tenang ? 'auto' : 'smooth', block: 'center'});
+    pindah(6);
     if (tenang || !angka || !busur) return;
-    const teks = angka.textContent, akhir = parseFloat(teks), mulai = performance.now(), lama = 1500;
-    busur.animate([{strokeDasharray: '0 100'}, {strokeDasharray: akhir + ' 100'}], {duration: lama, easing: 'cubic-bezier(.2,.7,.2,1)'});
+    const teks = angka.textContent, akhir = parseFloat(teks), mulai = performance.now() + 900, lama = 1500;
+    busur.animate([{strokeDasharray: '0 100'}, {strokeDasharray: akhir + ' 100'}], {duration: lama, delay: 900, fill: 'backwards', easing: 'cubic-bezier(.2,.7,.2,1)'});
     const node = angka.firstChild, giliran = h.className;
     const hitung = t => {
       if (h.className !== giliran) return;
-      const p = Math.min(1, (t - mulai) / lama);
+      const p = Math.max(0, Math.min(1, (t - mulai) / lama));
       node.nodeValue = p < 1 ? (akhir * (1 - Math.pow(1 - p, 3))).toFixed(1) : teks;
       if (p < 1) requestAnimationFrame(hitung);
     };
     requestAnimationFrame(hitung);
   };
 
-  let halaman = null, hasil = null;
+  let hasil = null, sudahMasuk = false, adaGalat = false;
   const periksa = () => {
-    const kini = document.querySelector('.pembuka') ? 'panduan' : document.querySelector('.sapaan') ? 'prediksi' : halaman;
-    if (kini !== halaman) {
-      if (halaman) document.querySelector('[data-testid="stMain"]')?.scrollTo(0, 0);
-      halaman = kini; hasil = null;
-    }
+    if (!layar(1)) return;
+    document.documentElement.classList.add('berlayar');
+    if (!layar(aktif)) { aktif = ada().filter(i => i < aktif).pop() || 1; }
+    susun();
+    if (layar(5) && !sudahMasuk) { sudahMasuk = true; pindah(5); }
+    const galat = document.querySelector('.st-key-layar5 [data-testid="stAlert"]');
+    if (galat && !adaGalat) layar(5).scrollTop = 0;
+    adaGalat = !!galat;
     const h = document.querySelector('.hasil');
-    if (h && h.className !== hasil) { hasil = h.className; tampilHasil(h); }
-    if (tenang) return;
-    document.querySelectorAll('.banding').forEach(b => siapkan(b, [...b.querySelectorAll('.isi')].map((i, n) => tumbuh(i, n * 120))));
-    document.querySelectorAll('.orang').forEach(o => siapkan(o, [...o.querySelectorAll('.keluar')].map((k, n) => k.animate(
-      [{fill: '#4F7A6C', transform: 'none'}, {fill: '#E2C58B', transform: 'translateY(-14px)', offset: .5}, {fill: '#DB6B3A', transform: 'none'}],
-      {duration: 700, delay: 250 + n * 95, easing: 'ease-in-out', fill: 'both'}))));
+    if (!h) hasil = null;
+    else if (h.className !== hasil) { hasil = h.className; tampilHasil(h); }
   };
   let tunggu = false;
   new MutationObserver(() => {
@@ -405,8 +573,8 @@ def tulis(html):
     st.markdown(" ".join(b.strip() for b in html.splitlines()), unsafe_allow_html=True)
 
 
-def pindah(halaman):
-    st.session_state["halaman"] = halaman
+def masuk():
+    st.session_state["masuk"] = True
 
 
 def beji(suasana="sapa"):
@@ -516,6 +684,7 @@ def tampil_alasan(d):
     tulis(f'<div class="alasan">{kolom}</div>')
     st.caption("Dibaca langsung dari koefisien Logistic Regression, dibandingkan dengan nilai rata-rata. "
                "Ini cara model menghitung, bukan penyebab seseorang keluar.")
+    tulis('<div><span class="maju" role="button" tabindex="0">Coba simulasi</span></div>')
 
 
 SIMULASI = ["OverTime", "BusinessTravel", "JobSatisfaction", "EnvironmentSatisfaction", "WorkLifeBalance", "StockOptionLevel"]
@@ -524,7 +693,7 @@ SIMULASI = ["OverTime", "BusinessTravel", "JobSatisfaction", "EnvironmentSatisfa
 @st.fragment
 def tampil_simulasi(d, skor_awal):
     """Ubah kondisi kerja dan lihat reaksi model. Hanya bagian ini yang dijalankan ulang."""
-    st.subheader("Bagaimana kalau kondisinya berubah?")
+    tulis('<div class="tajuk serif">Bagaimana kalau kondisinya berubah?</div>')
     st.write("Ubah kondisi kerja di bawah ini. Skornya dihitung ulang oleh model yang sama.")
     ubah, kolom = dict(d), st.columns(3)
     for i, f in enumerate(SIMULASI):
@@ -550,9 +719,17 @@ def tampil_simulasi(d, skor_awal):
 TEKS_HASIL = {"Yes": "berisiko keluar (Yes)", "No": "cenderung bertahan (No)"}
 
 
-# ----------------------------------------------------------------- halaman panduan
-def halaman_panduan():
-    m = paket["metrik"]
+# ----------------------------------------------------------------- layar panduan
+# F1 (Yes) validasi silang 5 fold, sama dengan notebook bagian 6.4 dan 6.5
+PERBANDINGAN = [
+    ("Logistic Regression, dioptimasi", 0.577),
+    ("Logistic Regression, awal", 0.499),
+    ("Random Forest", 0.461),
+    ("Decision Tree", 0.379),
+]
+
+
+def layar_kenali():
     judul = " ".join(f'<span class="kata"><span style="--d:{.15 + i * .11:.2f}s">{k}</span></span>'
                      for i, k in enumerate("Kenali risikonya sebelum mereka pamit.".split()))
     tulis(f"""
@@ -561,51 +738,76 @@ def halaman_panduan():
     <div class="judul serif">{judul}</div>
     <p>Aplikasi ini memperkirakan risiko seorang karyawan keluar berdasarkan karakteristik pekerjaannya,
     supaya HR tahu siapa yang perlu diajak bicara lebih dulu.</p>
+    <span class="maju" role="button" tabindex="0">Lihat datanya</span>
   </div>
   <div class="pintu"><div class="ucapan">Halo, aku Beji. Klik aku, aku punya cerita!</div><div class="masuk">{beji("sapa")}</div><div class="daun"><i></i><i></i></div></div>
 </div>
-<div class="sensus">
+""")
+
+
+def layar_data():
+    isi = ""
+    for nama, *kelompok in TEMUAN:
+        isi += f'<div class="banding"><div class="nama">{nama}</div>'
+        for i, (label, nilai) in enumerate(kelompok):
+            angka = f"{nilai:.1f}%".replace(".", ",")
+            isi += (f'<div class="baris" title="{label}: {angka} keluar"><span>{label}</span>'
+                    f'<span><span class="isi{" tinggi" if i == 0 else ""}" style="width:{nilai / 30 * 100:.1f}%"></span></span>'
+                    f'<span>{angka}</span></div>')
+        isi += "</div>"
+    tulis(f"""
+<div class="dua">
   <div>
     <div class="besar serif">Sekitar 16 dari 100 karyawan di dataset ini keluar.</div>
     <div class="kecil">Mereka yang berwarna tembaga. Tugas model adalah mengenali mereka lebih awal.</div>
+    <div class="orang" role="img" aria-label="16 dari 100 karyawan keluar">{gambar_orang()}</div>
   </div>
-  <div class="orang" role="img" aria-label="16 dari 100 karyawan keluar">{gambar_orang()}</div>
+  <div>
+    <div class="tajuk serif">Siapa yang lebih sering keluar?</div>
+    {isi}
+    <div class="catatan">Persentase karyawan yang keluar di tiap kelompok, dari data latih. Ini pola, bukan bukti sebab-akibat.</div>
+  </div>
 </div>
+<div class="kaki"><span class="maju" role="button" tabindex="0">Kenali modelnya</span></div>
 """)
-    kiri, kanan = st.columns(2, gap="large")
-    with kiri:
-        st.subheader("Siapa yang lebih sering keluar?")
-        st.write("Persentase karyawan yang keluar di tiap kelompok, dari data latih.")
-        isi = ""
-        for nama, *kelompok in TEMUAN:
-            isi += f'<div class="banding"><div class="nama">{nama}</div>'
-            for i, (label, nilai) in enumerate(kelompok):
-                angka = f"{nilai:.1f}%".replace(".", ",")
-                isi += (f'<div class="baris" title="{label}: {angka} keluar"><span>{label}</span>'
-                        f'<span><span class="isi{" tinggi" if i == 0 else ""}" style="width:{nilai / 30 * 100:.1f}%"></span></span>'
-                        f'<span>{angka}</span></div>')
-            isi += "</div>"
-        tulis(isi)
-        st.caption("Ini pola di data, bukan bukti sebab-akibat. Lembur belum tentu penyebab seseorang keluar.")
-    with kanan:
-        st.subheader("Yang perlu kamu tahu")
-        tulis(f"""
-<dl class="fakta">
-<dt>Employee attrition</dt><dd>Keluarnya karyawan dari perusahaan. Akibatnya ada biaya rekrutmen, pelatihan, dan adaptasi pengganti.</dd>
-<dt>Datanya fiktif</dt><dd>Model belajar dari IBM Employee Attrition, 1.470 karyawan rekaan yang dibuat IBM untuk latihan.</dd>
-<dt>Modelnya Logistic Regression</dt><dd>Dipilih setelah dibandingkan dengan Decision Tree dan Random Forest, lalu dioptimasi.</dd>
-<dt>Modelnya bisa salah</dt><dd>Pada data uji, model menangkap sekitar {m['recall_uji'] * 100:.0f}% karyawan yang keluar.
-Dari semua yang diberi peringatan, sekitar {m['precision_uji'] * 100:.0f}% benar-benar keluar.</dd>
-<dt>Skor 0 sampai 100 adalah skor risiko</dt><dd>Di atas 50 dibaca berisiko keluar. Skor 70 bukan berarti peluangnya pasti 70%.</dd>
-</dl>
+
+
+def layar_model():
+    m = paket["metrik"]
+    batang = "".join(
+        f'<div class="banding"><div class="nama">{nama}</div><div class="baris" style="grid-template-columns:1fr 3.4rem">'
+        f'<span><span class="isi batang" style="width:{f1 / .6 * 100:.1f}%; background:{"#E2C58B" if i == 0 else "#4F7A6C"}"></span></span>'
+        f'<span>{f"{f1:.3f}".replace(".", ",")}</span></div></div>' for i, (nama, f1) in enumerate(PERBANDINGAN))
+    tulis(f"""
+<div class="dua atas">
+  <div>
+    <div class="tajuk serif">Yang perlu kamu tahu</div>
+    <dl class="fakta">
+    <dt>Employee attrition</dt><dd>Keluarnya karyawan dari perusahaan. Akibatnya ada biaya rekrutmen, pelatihan, dan adaptasi pengganti.</dd>
+    <dt>Datanya fiktif</dt><dd>Model belajar dari IBM Employee Attrition, 1.470 karyawan rekaan yang dibuat IBM untuk latihan.</dd>
+    <dt>Modelnya bisa salah</dt><dd>Pada data uji, model menangkap sekitar {m['recall_uji'] * 100:.0f}% karyawan yang keluar.
+    Dari semua yang diberi peringatan, sekitar {m['precision_uji'] * 100:.0f}% benar-benar keluar.</dd>
+    <dt>Skor 0 sampai 100 adalah skor risiko</dt><dd>Di atas 50 dibaca berisiko keluar. Skor 70 bukan berarti peluangnya pasti 70%.</dd>
+    </dl>
+  </div>
+  <div>
+    <div class="tajuk serif">Mengapa Logistic Regression?</div>
+    <div class="kecil" style="margin:0 0 1.5rem">Nilai F1-nya paling tinggi saat diuji dengan validasi silang, lalu dinaikkan lagi lewat optimasi.</div>
+    {batang}
+    <div class="catatan">F1 menggabungkan ketepatan peringatan dan kemampuan menemukan karyawan yang keluar. Nilai terbaiknya 1.</div>
+  </div>
+</div>
+<div class="kaki"><span class="maju" role="button" tabindex="0">Baca peraturannya</span></div>
 """)
-    st.divider()
-    st.subheader("Peraturan penggunaan")
+
+
+def layar_aturan():
     tulis("""
+<div class="tajuk serif">Peraturan penggunaan</div>
 <div class="aturan">
 <div><div class="kepala serif">Lakukan</div>
 <div class="butir"><b>Gunakan untuk belajar</b>Hasilnya tidak mewakili perusahaan nyata, termasuk di Indonesia.</div>
-<div class="butir"><b>Biarkan manusia yang memutuskan</b>Hasilnya alasan untuk mengajak bicara, bukan vonis.</div>
+<div class="butir"><b>Biarkan manusia yang memutuskan</b>Hasilnya alasan untuk mengajak bicara, bukan vonis atau tanggal pasti seseorang keluar.</div>
 <div class="butir"><b>Isi sesuai satuan</b>Jarak dalam mil, dan nilai uang mengikuti skala dataset, bukan Rupiah.</div></div>
 <div><div class="kepala serif">Jangan lakukan</div>
 <div class="butir"><b>Menjadikannya dasar hukuman</b>Tidak boleh dipakai untuk memecat, memberi sanksi, atau menunda promosi.</div>
@@ -614,51 +816,41 @@ Dari semua yang diberi peringatan, sekitar {m['precision_uji'] * 100:.0f}% benar
 </div>
 """)
     setuju = st.checkbox("Saya sudah membaca dan menyetujui peraturan di atas")
-    st.button("Masuk ke aplikasi", type="primary", disabled=not setuju, on_click=pindah, args=("prediksi",))
+    st.button("Masuk ke aplikasi", type="primary", disabled=not setuju, on_click=masuk)
     st.caption("Kelompok 5 Nagoya - Final Project Machine Learning")
 
 
-# ----------------------------------------------------------------- alur aplikasi
-st.markdown(CSS, unsafe_allow_html=True)
-st.html(GERAK, unsafe_allow_javascript=True)
-if st.session_state.get("halaman", "panduan") == "panduan":
-    halaman_panduan()
-    st.stop()
+# ----------------------------------------------------------------- layar prediksi
+def layar_isi():
+    """Form 30 isian. Mengembalikan (tombol ditekan, data, tempat pesan kesalahan)."""
+    kiri, k1, k2, k3 = st.columns([4, 1, 1, 1], vertical_alignment="center")
+    with kiri:
+        tulis(f"""<div class="sapaan">{beji("sapa")}<div class="ucapan">Isi 30 data karyawan, lalu tekan Prediksi.
+Baru pertama kali? Coba Isi Contoh A atau B dulu. Nilai uang mengikuti skala dataset, bukan Rupiah.</div></div>""")
+    for kolom, (nama, isi) in zip((k1, k2), paket["contoh"].items()):
+        kolom.button(f"Isi {nama}", on_click=isi_form, args=(isi,), width="stretch")
+    k3.button("Kosongkan", on_click=isi_form, args=(None,), width="stretch")
+    pesan = st.container(key="pesan")
 
-st.button("Kembali ke panduan", on_click=pindah, args=("panduan",))
-st.title("Prediksi Risiko Karyawan Keluar dari Perusahaan")
-tulis(f"""<div class="sapaan">{beji("sapa")}<div class="ucapan">Isi 30 data karyawan, lalu tekan Prediksi.
-Baru pertama kali? Coba tombol Isi Contoh A atau Isi Contoh B dulu.</div></div>""")
+    data = {}
+    with st.form("form_karyawan"):
+        for kolom, (judul, daftar) in zip(st.columns(len(BAGIAN)), BAGIAN.items()):
+            with kolom:
+                st.subheader(judul, anchor=False)
+                for fitur, label in daftar:
+                    data[fitur] = buat_input(fitur, label)
+        tombol = st.form_submit_button("Prediksi", type="primary")
+    return tombol, data, pesan
 
-k1, k2, k3, _ = st.columns([1, 1, 1, 3])
-for kolom, (nama, isi) in zip((k1, k2), paket["contoh"].items()):
-    kolom.button(f"Isi {nama}", on_click=isi_form, args=(isi,), width="stretch")
-k3.button("Kosongkan", on_click=isi_form, args=(None,), width="stretch")
 
-data = {}
-with st.form("form_karyawan"):
-    for judul, daftar in BAGIAN.items():
-        st.subheader(judul)
-        kolom = st.columns(3)
-        for i, (fitur, label) in enumerate(daftar):
-            with kolom[i % 3]:
-                data[fitur] = buat_input(fitur, label)
-    tombol = st.form_submit_button("Prediksi", type="primary")
-
-if tombol:
-    salah, ingat = periksa(data)
-    if salah:
-        st.error("Prediksi belum dijalankan. Perbaiki isian berikut:\n\n" + "\n".join(f"- {s}" for s in salah))
+def layar_hasil(data, hasil, skor, ingat):
+    if ingat:
+        st.warning("Hasil kurang dapat diandalkan karena:\n\n" + "\n".join(f"- {s}" for s in ingat))
+    if hasil == "Yes":
+        warna, suasana, saran = RISIKO, "cemas", "Ajak karyawan ini bicara lebih dulu untuk memahami kondisinya."
     else:
-        hasil, skor = hitung(data)
-        st.session_state["urutan"] = st.session_state.get("urutan", 0) + 1
-        if ingat:
-            st.warning("Hasil kurang dapat diandalkan karena:\n\n" + "\n".join(f"- {s}" for s in ingat))
-        if hasil == "Yes":
-            warna, suasana, saran = RISIKO, "cemas", "Ajak karyawan ini bicara lebih dulu untuk memahami kondisinya."
-        else:
-            warna, suasana, saran = AMAN, "senang", "Skor rendah bukan jaminan. Model masih melewatkan sebagian karyawan yang keluar."
-        tulis(f"""
+        warna, suasana, saran = AMAN, "senang", "Skor rendah bukan jaminan. Model masih melewatkan sebagian karyawan yang keluar."
+    tulis(f"""
 <div class="hasil ke-{st.session_state["urutan"]}" style="--w:{warna}">
   {beji(suasana)}
   {gambar_dial(skor, warna)}
@@ -666,23 +858,33 @@ if tombol:
   Skor ini alat pengurut risiko, bukan peluang pasti.</div></div>
 </div>
 """)
-        tampil_alasan(data)
-        for f in SIMULASI:  # simulasi selalu mulai dari data yang baru diprediksi
-            st.session_state.pop(f"sim_{f}", None)
-        tampil_simulasi(data, skor)
+    tampil_alasan(data)
 
-st.divider()
-with st.expander("Tentang model dan batas penggunaan"):
-    m = paket["metrik"]
-    st.markdown(
-        f"""
-- **Model:** Logistic Regression yang sudah dioptimasi, dilatih dengan dataset IBM Employee Attrition (1.470 baris).
-- **Kinerja pada data uji (kelas Yes):** F1 {m['f1_uji']:.3f}, recall {m['recall_uji']:.3f}, precision {m['precision_uji']:.3f}.
-  Artinya sekitar 4 dari 10 karyawan yang keluar masih terlewat, dan sekitar separuh peringatan adalah salah alarm.
-- **Dataset fiktif untuk latihan.** Hasil tidak mewakili perusahaan nyata, termasuk di Indonesia.
-- Hasil **bukan tanggal atau kepastian** pengunduran diri, dan bukan dasar untuk promosi, sanksi, atau pemecatan.
-- Model memakai usia, jenis kelamin, dan status pernikahan, sehingga hasilnya bisa bias.
-- Data yang diisi hanya dipakai untuk menghitung prediksi; kode aplikasi ini tidak menyimpannya.
-"""
-    )
-st.caption("Kelompok 5 Nagoya - Final Project Machine Learning")
+
+# ----------------------------------------------------------------- alur aplikasi
+st.markdown(CSS, unsafe_allow_html=True)
+st.html(GERAK, unsafe_allow_javascript=True)
+
+panggung = st.container(key="panggung")
+with panggung:
+    for nomor, isi_layar in enumerate((layar_kenali, layar_data, layar_model, layar_aturan), start=1):
+        with st.container(key=f"layar{nomor}"):
+            isi_layar()
+
+    if st.session_state.get("masuk"):
+        with st.container(key="layar5"):
+            tombol, data, pesan = layar_isi()
+
+        if tombol:
+            salah, ingat = periksa(data)
+            if salah:
+                pesan.error("Prediksi belum dijalankan. Perbaiki isian berikut:\n\n" + "\n".join(f"- {s}" for s in salah))
+            else:
+                hasil, skor = hitung(data)
+                st.session_state["urutan"] = st.session_state.get("urutan", 0) + 1
+                with st.container(key="layar6"):
+                    layar_hasil(data, hasil, skor, ingat)
+                for f in SIMULASI:  # simulasi selalu mulai dari data yang baru diprediksi
+                    st.session_state.pop(f"sim_{f}", None)
+                with st.container(key="layar7"):
+                    tampil_simulasi(data, skor)

@@ -24,6 +24,7 @@ Aplikasi ini membantu HR menentukan karyawan yang perlu didekati lebih dulu. Hal
 
 Fitur aplikasi:
 
+- **Navigasi zoom:** setiap bagian adalah satu layar. Layar yang ditinggalkan mengecil dan menunggu di tepi; arahkan kursor untuk mengintip, klik untuk kembali.
 - **Halaman pembuka interaktif:** maskot Beji menjelaskan data dan model saat diklik.
 - **Pemeriksaan input:** isian kosong, tidak masuk akal, atau salah satuan ditolak dengan pesan yang jelas.
 - **Alasan di balik skor:** faktor yang paling menaikkan dan menurunkan skor, dibaca dari koefisien Logistic Regression.
