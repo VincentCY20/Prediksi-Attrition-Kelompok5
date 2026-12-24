@@ -22,6 +22,13 @@ Final Project (UAS) Machine Learning, Kelompok 5 Nagoya.
 
 Aplikasi ini membantu HR menentukan karyawan yang perlu didekati lebih dulu. Halaman pembuka berisi penjelasan singkat dan peraturan penggunaan. Setelah menyetujuinya, pengguna mengisi 30 data karyawan, lalu aplikasi menampilkan prediksi **Yes** (berisiko keluar) atau **No** (cenderung bertahan) beserta skor risiko 0-100.
 
+Fitur aplikasi:
+
+- **Halaman pembuka interaktif:** maskot Beji menjelaskan data dan model saat diklik.
+- **Pemeriksaan input:** isian kosong, tidak masuk akal, atau salah satuan ditolak dengan pesan yang jelas.
+- **Alasan di balik skor:** faktor yang paling menaikkan dan menurunkan skor, dibaca dari koefisien Logistic Regression.
+- **Simulasi:** pengguna mengubah kondisi kerja dan melihat reaksi model. Hasilnya bukan bukti sebab-akibat.
+
 ## Dataset
 
 IBM Employee Attrition, 1.470 baris dan 35 kolom, target `Attrition`. Dataset ini **fiktif** dan dibuat IBM untuk latihan.
@@ -47,6 +54,7 @@ Hasil model final pada data uji (294 baris): F1 **0,549**, recall 0,596, precisi
 | Berkas | Fungsi |
 |---|---|
 | `app.py` | Aplikasi Streamlit |
+| `.streamlit/config.toml` | Tema warna aplikasi |
 | `model_final.joblib` | Pipeline final yang dipakai aplikasi |
 | `train_model.py` | Program pembuat model |
 | `Nagoya_Kelompok05_UAS.ipynb` | Notebook lengkap: EDA, audit, tiga model, optimasi, evaluasi |
